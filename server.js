@@ -6,23 +6,33 @@ const session = require("express-session");
 const port = 3019;
 const app = express();
 
+app.set('trust proxy', 1); // Trust first proxy (Vercel)
+
+const MongoStore = require('connect-mongo');
+
 app.use(session({
     secret: "quotient",
     resave: false,
-    saveUninitialized: true,
-    rolling: true, // Refresh session expiration on each request
-    cookie: { 
-        secure: false,
-        maxAge: 7 * 24 * 60 * 60 * 1000 // Session expires after 7 days of inactivity
+    saveUninitialized: false, // Changed to false for better efficiency
+    rolling: true,
+    store: MongoStore.create({
+        mongoUrl: process.env.MONGO_URI || 'mongodb+srv://furiouskiipyro:tooshort123@quotient.0o403.mongodb.net/?appName=quotient',
+        ttl: 7 * 24 * 60 * 60 // = 7 days
+    }),
+    cookie: {
+        secure: process.env.NODE_ENV === 'production', // Secure cookies in production
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax' // Cross-site cookie handling
     }
 }));
+
 
 app.use(express.static(__dirname));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
-// MongoDB local connection configuration
-const MONGO_URI = 'mongodb+srv://furiouskiipyro:tooshort123@quotient.0o403.mongodb.net/?appName=quotient';
+// MongoDB connection configuration
+const MONGO_URI = process.env.MONGO_URI || 'mongodb+srv://furiouskiipyro:tooshort123@quotient.0o403.mongodb.net/?appName=quotient';
 
 mongoose.connect(MONGO_URI)
     .then(() => {
@@ -56,23 +66,23 @@ const postSchema = new mongoose.Schema({
     username: String,
     createdAt: { type: Date, default: Date.now },
     reactions: {
-        "👍": { 
+        "👍": {
             count: { type: Number, default: 0 },
             users: [{ type: String }]  // Array of usernames who reacted
         },
-        "😂": { 
+        "😂": {
             count: { type: Number, default: 0 },
             users: [{ type: String }]
         },
-        "😢": { 
+        "😢": {
             count: { type: Number, default: 0 },
             users: [{ type: String }]
         },
-        "🔥": { 
+        "🔥": {
             count: { type: Number, default: 0 },
             users: [{ type: String }]
         },
-        "🙏": { 
+        "🙏": {
             count: { type: Number, default: 0 },
             users: [{ type: String }]
         }
@@ -398,17 +408,17 @@ app.get('/api/notifications', async (req, res) => {
 
     try {
         const username = req.session.username;
-        
+
         // Find all posts created by the current user
         const userPosts = await Post.find({ username });
-        
+
         if (!userPosts || userPosts.length === 0) {
             return res.json([]);
         }
-        
+
         // Collect all interactions (reactions and comments) from these posts
         const notifications = [];
-        
+
         userPosts.forEach(post => {
             // Process comments
             if (post.comments && post.comments.length > 0) {
@@ -424,7 +434,7 @@ app.get('/api/notifications', async (req, res) => {
                     });
                 });
             }
-            
+
             // Process reactions
             Object.entries(post.reactions).forEach(([emoji, data]) => {
                 if (data.users && data.users.length > 0) {
@@ -442,10 +452,10 @@ app.get('/api/notifications', async (req, res) => {
                 }
             });
         });
-        
+
         // Sort notifications by date (newest first)
         notifications.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-        
+
         res.json(notifications);
     } catch (error) {
         console.error('Error fetching notifications:', error);
@@ -453,6 +463,10 @@ app.get('/api/notifications', async (req, res) => {
     }
 });
 
-app.listen(port, () => {
-    console.log(`Server is running on port ${port}`);
-});
+if (require.main === module) {
+    app.listen(port, () => {
+        console.log(`Server is running on port ${port}`);
+    });
+}
+
+module.exports = app;

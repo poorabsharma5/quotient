@@ -9,6 +9,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "connect-mongo": "^6.0.0",
     "express": "^4.21.2",
     "express-session": "^1.18.1",
     "mongodb": "^6.15.0",
