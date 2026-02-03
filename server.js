@@ -22,7 +22,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
 // MongoDB local connection configuration
-const MONGO_URI = 'mongodb://127.0.0.1:27017/quotient';
+const MONGO_URI = 'mongodb+srv://furiouskiipyro:tooshort123@quotient.0o403.mongodb.net/?appName=quotient';
 
 mongoose.connect(MONGO_URI)
     .then(() => {
